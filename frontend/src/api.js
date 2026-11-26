@@ -1,4 +1,5 @@
-const BASE = `${import.meta.env.VITE_API_URL || 'http://localhost:4000'}/api`;
+const ROOT = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const BASE = `${ROOT}/api`;
 
 export async function api(path, { method = 'GET', body, params } = {}) {
   const token = localStorage.getItem('token');
