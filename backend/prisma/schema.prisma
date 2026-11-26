@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum Status {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum Category {
+  TECHNICAL
+  BILLING
+  ACCOUNT
+  GENERAL
+  OTHER
+}
+
+enum EventType {
+  TICKET_CREATED
+  TICKET_UPDATED
+  STATUS_CHANGED
+  COMMENT_ADDED
+  TICKET_RESOLVED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+
+  ticketsCreated Ticket[]       @relation("TicketCreator")
+  ticketsAssigned Ticket[]      @relation("TicketAssignee")
+  comments       Comment[]
+  activities     ActivityLog[]
+  notifications  Notification[]
+}
+
+model Ticket {
+  id           String    @id @default(uuid())
+  title        String
+  description  String
+  category     Category  @default(GENERAL)
+  priority     Priority  @default(MEDIUM)
+  status       Status    @default(OPEN)
+  createdById  String
+  assignedToId String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  createdBy  User @relation("TicketCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assignedTo User? @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  comments      Comment[]
+  activities    ActivityLog[]
+  notifications Notification[]
+
+  @@index([createdById, status])
+  @@index([status, priority])
+  @@index([createdAt])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  ticketId  String
+  authorId  String
+  message   String
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model ActivityLog {
+  id        String    @id @default(uuid())
+  ticketId  String
+  actorId   String
+  eventType EventType
+  metadata  Json?
+  createdAt DateTime  @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  recipientId String
+  ticketId    String
+  message     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  recipient User   @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, read, createdAt])
+}
